@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Design Patterns for Enterprise Systems - Vinay Duvvada</title>
+<meta name="description" content="Design patterns for running AI agents in production enterprise systems: tool gateways, audit, access control, cost guardrails, and failure handling, with Spring examples.">
+<link rel="canonical" href="https://vinayduvvada.github.io/patterns.html">
+<meta property="og:title" content="AI Design Patterns for Enterprise Systems">
+<meta property="og:description" content="Patterns for production AI: governance, audit, access control, cost, and failure handling, with Spring examples.">
+<meta property="og:url" content="https://vinayduvvada.github.io/patterns.html">
+<meta property="og:image" content="https://vinayduvvada.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow">
+<!-- Assumption: site shared stylesheet at css/style.css provides the 1200px container (--max-width), section, section-container, section-title, projects-grid, and project-card classes. Add patterns.html and patterns/tool-gateway.html to sitemap.xml on deploy. -->
+<link rel="stylesheet" href="css/style.css">
+<style>.patterns-wrap{max-width:1200px;margin:0 auto;padding:0 20px;box-sizing:border-box} .patterns-wrap *{box-sizing:border-box} .projects-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}</style>
+</head>
+<body>
+<main class="patterns-wrap">
+<section class="section"><div class="section-container">
+<h1 class="section-title">AI Design Patterns for Enterprise Systems</h1>
+<p>Most AI demos work until an agent touches a real system. Then the questions change: who allowed this tool call, what did it cost, can we undo it, and where is the audit trail. These patterns collect the answers that hold up in production, one pattern at a time, each with a Spring example and honest failure modes.</p>
+<p>Source and discussion live in the <a href="https://github.com/vinayduvvada/ai-design-patterns">ai-design-patterns repository</a>. Text is CC BY, code examples are MIT.</p>
+</div></section>
+<section class="section"><div class="section-container"><h2 class="section-title">Agent control</h2><div class="projects-grid"><article class="project-card"><h3><a href="patterns/tool-gateway.html">Tool Gateway</a></h3><p>Status: published</p></article><article class="project-card"><h3>Per-Tool RBAC, Deny by Default</h3><p>Status: planned</p></article><article class="project-card"><h3>Approval Gate</h3><p>Status: planned</p></article><article class="project-card"><h3>Bounded Autonomy</h3><p>Status: planned</p></article><article class="project-card"><h3>Sandbox First</h3><p>Status: planned</p></article></div></div></section><section class="section"><div class="section-container"><h2 class="section-title">Context and retrieval</h2><div class="projects-grid"><article class="project-card"><h3>Deterministic Graph Context</h3><p>Status: planned</p></article><article class="project-card"><h3>Context Budgeting</h3><p>Status: planned</p></article><article class="project-card"><h3>Retrieval with Evidence</h3><p>Status: planned</p></article><article class="project-card"><h3>Freshness Stamp</h3><p>Status: planned</p></article></div></div></section><section class="section"><div class="section-container"><h2 class="section-title">Governance and safety</h2><div class="projects-grid"><article class="project-card"><h3>Hashed Audit Log</h3><p>Status: planned</p></article><article class="project-card"><h3>Prompt Injection Firewall</h3><p>Status: planned</p></article><article class="project-card"><h3>Data Boundary</h3><p>Status: planned</p></article><article class="project-card"><h3>Cost Guardrail</h3><p>Status: planned</p></article></div></div></section><section class="section"><div class="section-container"><h2 class="section-title">Evaluation</h2><div class="projects-grid"><article class="project-card"><h3>Drift Watch</h3><p>Status: planned</p></article><article class="project-card"><h3>Golden Task Set</h3><p>Status: planned</p></article><article class="project-card"><h3>Shadow Mode</h3><p>Status: planned</p></article></div></div></section><section class="section"><div class="section-container"><h2 class="section-title">Reliability</h2><div class="projects-grid"><article class="project-card"><h3>Graceful Degradation</h3><p>Status: planned</p></article><article class="project-card"><h3>Structured Output Contract</h3><p>Status: planned</p></article><article class="project-card"><h3>Verifier Agent</h3><p>Status: planned</p></article><article class="project-card"><h3>Fallback Ladder</h3><p>Status: planned</p></article><article class="project-card"><h3>Idempotent Tools</h3><p>Status: planned</p></article></div></div></section><section class="section"><div class="section-container"><h2 class="section-title">Human experience</h2><div class="projects-grid"><article class="project-card"><h3>Explain the Action</h3><p>Status: planned</p></article><article class="project-card"><h3>Undo Everywhere</h3><p>Status: planned</p></article><article class="project-card"><h3>Escalation Handoff</h3><p>Status: planned</p></article></div></div></section>
+</main>
+</body>
+</html>

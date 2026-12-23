@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tool Gateway - AI Design Patterns for Enterprise Systems</title>
+<meta name="description" content="Put one gateway between agents and MCP tools so identity, per-tool RBAC, and audit live in one place. Python, C#, and Spring examples and honest failure modes.">
+<link rel="canonical" href="https://vinayduvvada.github.io/patterns/tool-gateway.html">
+<meta property="og:title" content="Tool Gateway - AI Design Patterns">
+<meta property="og:description" content="One gateway for auth, per-tool RBAC, and hashed audit logs across all your MCP tools.">
+<meta property="og:url" content="https://vinayduvvada.github.io/patterns/tool-gateway.html">
+<meta property="og:image" content="https://vinayduvvada.github.io/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow">
+<!-- Assumption: shared stylesheet at ../css/style.css provides the 1200px container and section classes. Add this URL to sitemap.xml on deploy. -->
+<link rel="stylesheet" href="../css/style.css">
+<style>.patterns-wrap{max-width:1200px;margin:0 auto;padding:0 20px;box-sizing:border-box}.patterns-wrap *{box-sizing:border-box}.patterns-wrap pre{overflow-x:auto;max-width:100%}.code-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.code-tabs button{padding:8px 14px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;border-radius:6px;font:inherit}.code-tabs button[aria-selected=true]{font-weight:700;text-decoration:underline}.code-panel[hidden]{display:none}</style>
+</head>
+<body>
+<main class="patterns-wrap">
+<section class="section"><div class="section-container">
+<p><a href="../patterns.html">AI Design Patterns</a> / Agent control</p>
+<h1 class="section-title">Tool Gateway</h1>
+<p>A team wires an agent to five internal tools over MCP. The demo is great. Then security asks a simple question: which users can call the delete tool, and where is the log of who called it last week. Nobody can answer, because every tool server was connected directly to the agent, each with its own auth story or none at all.</p>
+<p>The fix is boring in the best way. Put one gateway between agents and tools. Every tool call passes through it, so identity, permission, and audit live in one place instead of five. The agent still sees one merged tool list, and each upstream server stays simple.</p>
+
+<h2>Diagram</h2>
+<pre>Agent or MCP client
+        |
+        v
+  Tool Gateway  (auth, per-tool RBAC, audit)
+   |        |         |
+   v        v         v
+ tickets  database  deploy     Audit log: argument hashes only</pre>
+
+<h2>When to use it</h2>
+<ul>
+<li>More than one MCP server, or more than one team consuming the same tools.</li>
+<li>Tools that can change state: writes, deletes, deploys, payments.</li>
+<li>You need one answer to who called what, when, and whether it was allowed.</li>
+<li>Different users or agents should see different subsets of the same tool catalog.</li>
+</ul>
+
+<h2>When not to use it</h2>
+<ul>
+<li>A single local tool on a developer laptop, where the user already owns the machine.</li>
+<li>A throwaway prototype with read-only public data and no audit need.</li>
+<li>When latency budget is so tight that one extra hop matters more than control. Measure first, this is rare for tool calls.</li>
+</ul>
+
+<h2>How it works</h2>
+<ol>
+<li>The gateway federates upstream MCP servers. It fans out tools/list, merges the results, and routes tools/call by tool name to the right upstream.</li>
+<li>Identity is checked at the gateway, for example an OAuth 2.1 JWT, before any tool runs.</li>
+<li>Per-tool RBAC decides allow or deny, deny by default, with exact names and trailing wildcard patterns.</li>
+<li>Every call writes a structured audit record: caller, tool, decision, timing, and a hash of the arguments. Argument values are never stored, so secrets stay out of the log.</li>
+<li>If one upstream is down, its tools return a labelled gateway error entry instead of breaking the whole merged list.</li>
+</ol>
+
+<h2>Example</h2>
+<p>The pattern is language neutral. The flow first, then the same shape in Python, C#, and Spring.</p>
+<div class="code-tabs" role="tablist" aria-label="Code examples">
+<button role="tab" id="tab-generic" aria-controls="panel-generic" aria-selected="true">Generic</button>
+<button role="tab" id="tab-python" aria-controls="panel-python" aria-selected="false" tabindex="-1">Python</button>
+<button role="tab" id="tab-csharp" aria-controls="panel-csharp" aria-selected="false" tabindex="-1">C#</button>
+<button role="tab" id="tab-spring" aria-controls="panel-spring" aria-selected="false" tabindex="-1">Spring</button>
+</div>
+<div class="code-panel" role="tabpanel" id="panel-generic" aria-labelledby="tab-generic">
+<pre><code>on tool_call(caller, tool, arguments):
+    if not policy.allows(caller, tool):        # deny by default
+        audit.denied(caller, tool)
+        return error 403 "tool not allowed"
+    result = router.route(tool, arguments)     # route by tool name
+    audit.allowed(caller, tool, hash(arguments))
+    return result</code></pre>
+</div>
+<div class="code-panel" role="tabpanel" id="panel-python" aria-labelledby="tab-python" hidden>
+<pre><code>def call_tool(caller, tool, arguments):
+    if not policy.allows(caller, tool):
+        audit.denied(caller, tool)
+        raise PermissionError("tool not allowed")
+    result = router.route(tool, arguments)
+    audit.allowed(caller, tool, hash_args(arguments))
+    return result</code></pre>
+</div>
+<div class="code-panel" role="tabpanel" id="panel-csharp" aria-labelledby="tab-csharp" hidden>
+<pre><code>async Task&lt;object&gt; CallToolAsync(Caller caller, string tool, JsonElement args)
+{
+    if (!policy.Allows(caller, tool))
+    {
+        audit.Denied(caller, tool);
+        throw new UnauthorizedAccessException("tool not allowed");
+    }
+    var result = await router.RouteAsync(tool, args);
+    audit.Allowed(caller, tool, HashArgs(args));
+    return result;
+}</code></pre>
+</div>
+<div class="code-panel" role="tabpanel" id="panel-spring" aria-labelledby="tab-spring" hidden>
+<pre><code>@PostMapping("/mcp")
+ResponseEntity&lt;?&gt; call(@RequestBody ToolCall call, Authentication auth) {
+  if (!policy.allows(auth, call.tool())) {
+    audit.denied(auth, call);
+    return ResponseEntity.status(403).body("tool not allowed");
+  }
+  var result = router.route(call);
+  audit.allowed(auth, call, result); // hashes arguments, never stores values
+  return ResponseEntity.ok(result);
+}</code></pre>
+</div>
+<p>This is the shape, not the whole gateway. The real work is federation, policy matching, and keeping audit records useful without leaking values.</p>
+<script>
+(function(){var tabs=[].slice.call(document.querySelectorAll('.code-tabs [role=tab]'));function select(tab){tabs.forEach(function(x){var on=x===tab;x.setAttribute('aria-selected',on?'true':'false');x.tabIndex=on?0:-1;document.getElementById(x.getAttribute('aria-controls')).hidden=!on;});}tabs.forEach(function(tab,i){tab.addEventListener('click',function(){select(tab);});tab.addEventListener('keydown',function(e){var n=null;if(e.key==='ArrowRight')n=tabs[(i+1)%tabs.length];if(e.key==='ArrowLeft')n=tabs[(i-1+tabs.length)%tabs.length];if(n){select(n);n.focus();}});});})();
+</script>
+
+<h2>Failure modes and honest limits</h2>
+<ul>
+<li>The gateway is a new single point of failure. Run it like infrastructure, with health checks and more than one instance.</li>
+<li>Tool name collisions across upstreams need a naming rule, or routing gets ambiguous.</li>
+<li>RBAC patterns can overlap. First match wins is simple, but overlapping wildcards need tests.</li>
+<li>A gateway controls calls, not intent. An allowed tool can still be misused by a prompt-injected agent.</li>
+<li>Audit hashes prove what was called, not what the values were. Investigations need upstream logs too.</li>
+</ul>
+
+<h2>Try it</h2>
+<p>spring-mcp-gateway implements this pattern in Spring Boot: Streamable HTTP federation, per-tool RBAC, hashed audit logs, and graceful errors when an upstream is down.</p>
+<p><a href="https://github.com/vinayduvvada/spring-mcp-gateway">GitHub repo</a> · <a href="https://central.sonatype.com/artifact/io.github.vinayduvvada/spring-mcp-gateway-starter">Maven Central</a> · <a href="https://github.com/vinayduvvada/ai-design-patterns/blob/main/patterns/tool-gateway.md">Pattern source</a></p>
+
+<h2>How I built this</h2>
+<p>spring-mcp-gateway is my implementation of this pattern, built for enterprise teams that run more than one MCP server and need control in one place. It federates upstream MCP servers over Streamable HTTP: it fans out tools/list, merges the results into one catalog, and routes tools/call by tool name. If an upstream is down, its tools return a labelled gateway error entry instead of breaking the whole list.</p>
+<p>Identity and policy sit at the gateway. OAuth 2.1 JWT auth is available as a resource server and is off by default, so local evaluation stays simple. Per-tool RBAC uses exact names and trailing wildcard patterns, first match wins, deny by default. Every call writes a structured JSON audit record with the caller, tool, decision, and timing, and the arguments are hashed, never stored as values, so secrets stay out of the log. It also publishes a Server Card and a well-known catalog so clients can discover it.</p>
+<p>Honest limits: rate limiting, multi-tenancy, and dynamic upstream discovery are not there yet, and overlapping RBAC patterns need care. It is published on Maven Central and in the Official MCP Registry if you want to run it: <a href="https://github.com/vinayduvvada/spring-mcp-gateway">github.com/vinayduvvada/spring-mcp-gateway</a></p>
+
+<h2>Recall questions</h2>
+<ol>
+<li>Why does direct agent-to-tool wiring fail the first security review?</li>
+<li>What three checks happen at the gateway before a tool runs?</li>
+<li>Why does the audit log store argument hashes instead of argument values?</li>
+</ol>
+</div></section>
+</main>
+</body>
+</html>
